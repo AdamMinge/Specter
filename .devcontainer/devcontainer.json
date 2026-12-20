@@ -1,0 +1,31 @@
+// "Reopen in Container" in VS Code: the project in the container that `./dev test` uses where Qt and gRPC are
+// not installed. Docker is all it needs. On Windows this builds the library for Linux; for Windows see docs/development.md.
+{
+  "name": "Specter",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "dev",
+  // What was compiled and downloaded once; dev.py uses the same volume.
+  "mounts": ["type=volume,source=specter-dev-cache,target=/cache"],
+  // To put the library into a running application.
+  "capAdd": ["SYS_PTRACE"],
+  "securityOpt": ["seccomp=unconfined", "label=disable"],
+  // npm installs for one system: what is in node_modules belongs to the computer around.
+  "runArgs": ["--init", "--shm-size=1g", "--tmpfs=${containerWorkspaceFolder}/client/web/node_modules:exec,mode=1777"],
+  "containerEnv": {
+    "UV_PROJECT_ENVIRONMENT": "${containerWorkspaceFolder}/build/container-python",
+    "SPECTER_BUILD_PREFIX": "container-"
+  },
+  "postCreateCommand": "python3 dev.py setup",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-vscode.cmake-tools",
+        "ms-vscode.cpptools",
+        "ms-python.python",
+        "ms-python.debugpy",
+        "charliermarsh.ruff",
+        "svelte.svelte-vscode"
+      ]
+    }
+  }
+}

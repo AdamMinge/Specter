@@ -1,0 +1,20 @@
+{
+    "version": "2.0.0",
+    "presentation": { "showReuseMessage": false, "clear": true },
+    "tasks": [
+        { "label": "Set up", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "setup"], "problemMatcher": [] },
+        { "label": "What is missing?", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "doctor"], "problemMatcher": [] },
+        { "label": "Server: Build (Debug)", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "build", "--debug"], "problemMatcher": "@CPP_PROBLEMS@", "group": { "kind": "build", "isDefault": true } },
+        { "label": "Server: Build (Release)", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "build", "--release"], "problemMatcher": "@CPP_PROBLEMS@", "group": "build" },
+        { "label": "Test everything", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "test"], "problemMatcher": "@CPP_PROBLEMS@", "group": { "kind": "test", "isDefault": true } },
+        { "label": "Server: Test", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "test", "server"], "problemMatcher": "@CPP_PROBLEMS@", "group": "test" },
+        { "label": "Server: Test with sanitizers", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "test", "server", "--sanitize", "address,undefined"], "problemMatcher": "@CPP_PROBLEMS@" },
+        { "label": "Client: Check", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "test", "client"], "problemMatcher": [], "group": "test" },
+        { "label": "Client: Check, with browser tests", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "test", "client", "--browser"], "problemMatcher": [], "group": "test" },
+        { "label": "Application: Test the client with a real one", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "test", "app"], "problemMatcher": "@CPP_PROBLEMS@", "group": "test" },
+        { "label": "Client: Run", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "run"], "problemMatcher": [] },
+        { "label": "Client: Run with the fake application", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "run", "--fake"], "problemMatcher": [] },
+        { "label": "Client: Generate protocol code", "type": "process", "command": "uv", "args": ["run", "python", "scripts/gen_proto.py"], "problemMatcher": [], "options": { "cwd": "${workspaceFolder}/client" } },
+        { "label": "Package", "type": "process", "command": "@PYTHON@", "args": ["dev.py", "package"], "problemMatcher": [] }
+    ]
+}

@@ -1,0 +1,36 @@
+# The shop, a small application with everything that is hard to test, and what the client does with it: started with the
+# library in it, inspected, recorded, replayed. The same on Windows and on Linux.
+add_executable(specter_shop shop.cpp)
+set_target_properties(specter_shop PROPERTIES AUTOMOC ON)
+specter_target_defaults(specter_shop)
+specter_target_warnings(specter_shop)
+target_link_libraries(specter_shop PRIVATE Qt6::Widgets)
+add_dependencies(specter_shop specter)
+
+find_program(SPECTER_UV uv)
+mark_as_advanced(SPECTER_UV)
+if(NOT SPECTER_UV)
+  message(STATUS "uv is not there, so the client is not tried out with a real application (https://docs.astral.sh/uv/)")
+  return()
+endif()
+
+set(command "${SPECTER_UV}" run --project "${PROJECT_SOURCE_DIR}/client" pytest "${CMAKE_CURRENT_SOURCE_DIR}")
+set(environment "SPECTER_TEST_APP=$<TARGET_FILE:specter_shop>" "SPECTER_TEST_LIBRARY=$<TARGET_FILE:specter>")
+set(path)
+if(WIN32)
+  set(path "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+  if(DEPS_DIR)
+    list(APPEND path "PATH=path_list_prepend:${DEPS_DIR}/bin")
+  endif()
+else()
+  # A screen of its own: the mouse is moved, and somebody may be working at this computer.
+  find_program(SPECTER_XVFB_RUN xvfb-run)
+  mark_as_advanced(SPECTER_XVFB_RUN)
+  if(SPECTER_XVFB_RUN)
+    list(PREPEND command "${SPECTER_XVFB_RUN}" -a)
+    list(APPEND environment "QT_QPA_PLATFORM=xcb")
+  endif()
+endif()
+add_test(NAME specter_application_tests COMMAND ${command} WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(specter_application_tests PROPERTIES
+  LABELS application TIMEOUT 900 RUN_SERIAL ON ENVIRONMENT "${environment}" ENVIRONMENT_MODIFICATION "${path}")

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "specter-fake"
+description = "A stand-in for an application with the Specter server in it: for developing and testing the client"
+dynamic = ["version"]
+requires-python = ">=3.12"
+dependencies = ["specter", "pillow"]
+
+[tool.uv.sources]
+specter = { workspace = true }
+
+[tool.hatch.version]
+path = "src/specter_fake/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/specter_fake"]

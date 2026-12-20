@@ -1,0 +1,68 @@
+# Requested exclusions
+build/
+.vscode/
+.claude/
+
+# Per-user CMake presets (machine-specific)
+CMakeUserPresets.json
+CMakeUserPresets.json.old*
+
+# Older builds wrote it into the sources; it can be deleted
+server/modules/include/specter/config.h
+
+# CMake / build artifacts
+out/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+install_manifest.txt
+Testing/
+_deps/
+
+# Compiled objects and binaries
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.exe
+*.pdb
+*.ilk
+*.exp
+
+# IDE / editor
+.idea/
+.vs/
+*.swp
+*.suo
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs / temp
+*.log
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+
+# The client's page: its packages, and what `scripts/build_web.py` makes of it
+node_modules/
+client/packages/specter-app/src/specter_app/web_dist/
+client/web/test-results/
+client/web/playwright-report/

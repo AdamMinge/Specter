@@ -1,0 +1,41 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Client: Specter",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "specter_app",
+            "cwd": "${workspaceFolder}/client",
+            "envFile": "${workspaceFolder}/.vscode/env/specter.local.env",
+            "subProcess": false
+        },
+        {
+            "name": "Client: Specter with the fake application",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "specter_app",
+            "cwd": "${workspaceFolder}/client",
+            "env": { "SPECTER_FAKE": "1" },
+            "subProcess": false
+        },
+        {
+            "name": "Server: unit test (the launch target)",
+            "type": "@CPP_DEBUGGER@",
+            "request": "launch",
+            "program": "${command:cmake.launchTargetPath}",
+            "args": [],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Server: attach to the application under test",
+            "type": "@CPP_DEBUGGER@",
+            "request": "attach",
+            "program": "${input:program}",
+            "processId": "${command:pickProcess}"
+        }
+    ],
+    "inputs": [
+        { "id": "program", "type": "promptString", "description": "The application's program file" }
+    ]
+}

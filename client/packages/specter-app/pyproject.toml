@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "specter-app"
+description = "The Specter desktop app (a local FastAPI server shown in a native window) and the `specter` command"
+dynamic = ["version"]
+requires-python = ">=3.12"
+dependencies = [
+  "specter",
+  "specter-debugger",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.35",
+  "pywebview>=5",
+  "pywebview[qt]; sys_platform == 'linux'",
+  "mcp>=2.4",
+  "psutil>=7",
+]
+
+[project.scripts]
+specter = "specter_app.cli:main"
+
+[tool.uv.sources]
+specter = { workspace = true }
+specter-debugger = { workspace = true }
+
+[tool.hatch.version]
+path = "src/specter_app/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/specter_app"]
+# The built page is git-ignored, so hatch would leave it out of the wheel.
+artifacts = ["src/specter_app/web_dist"]

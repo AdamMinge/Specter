@@ -1,0 +1,433 @@
+syntax = "proto3";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/struct.proto";
+
+package specter_proto;
+
+// What was added after the first version is named in ServerInfo.capabilities, so a client can tell what a server
+// without it cannot do. Only add: old clients and old servers have to go on understanding each other.
+
+// ---------------------------- ApplicationService --------------------------- //
+
+service ApplicationService {
+    rpc GetInfo (google.protobuf.Empty) returns (ServerInfo) {}
+    // Asks the application to end (QCoreApplication::quit) and answers before it does.
+    rpc Quit (google.protobuf.Empty) returns (google.protobuf.Empty) {}
+    // What the application reports through qWarning, qCritical and qFatal from now on.
+    rpc ListenMessages (google.protobuf.Empty) returns (stream AppMessage) {}
+}
+
+// ----------------------------- PreviewerService ---------------------------- //
+
+service PreviewerService {
+    rpc ListenPreview (ObjectId) returns (stream PreviewImage) {}
+    // One picture, now.
+    rpc Grab (GrabRequest) returns (Picture) {}
+}
+
+// ------------------------------ MarkerService ------------------------------ //
+
+service MarkerService {
+    rpc Start (google.protobuf.Empty) returns (google.protobuf.Empty) {}
+    rpc Stop (google.protobuf.Empty) returns (google.protobuf.Empty) {}
+
+    rpc ListenSelectionChanges (google.protobuf.Empty) returns (stream ObjectId) {}
+}
+
+// ----------------------------- RecorderService ----------------------------- //
+
+service RecorderService {
+    rpc Start (RecorderStartRequest) returns (RecorderAck) {}
+    rpc Stop (google.protobuf.Empty) returns (RecorderAck) {}
+    rpc ListenEvents (google.protobuf.Empty) returns (stream RecordedEvent) {}
+    // Replays one action. Replies when the action returns (ok, or ok=false with the
+    // error), or with ok=true after about 300 ms if the action is still running in a
+    // nested event loop (it opened a modal dialog or a menu): ok may mean "started".
+    rpc Perform (RecorderPerformRequest) returns (RecorderAck) {}
+}
+
+// ------------------------------ MouseService ------------------------------- //
+
+service MouseService {
+    rpc PressButton (MouseEvent) returns (google.protobuf.Empty) {}
+    rpc ReleaseButton (MouseEvent) returns (google.protobuf.Empty) {}
+    rpc ClickButton (MouseEvent) returns (google.protobuf.Empty) {}
+    rpc MoveCursor (CursorMove) returns (google.protobuf.Empty) {}
+    rpc ScrollWheel (WheelScroll) returns (google.protobuf.Empty) {}
+
+    rpc ClickOnObject (ObjectClick) returns (google.protobuf.Empty) {}
+    rpc HoverOverObject (ObjectHover) returns (google.protobuf.Empty) {}
+}
+
+// ---------------------------- KeyboardService ------------------------------ //
+
+service KeyboardService {
+    rpc PressKey (KeyEvent) returns (google.protobuf.Empty) {}
+    rpc ReleaseKey (KeyEvent) returns (google.protobuf.Empty) {}
+    rpc TapKey (KeyEvent) returns (google.protobuf.Empty) {}
+    rpc EnterText (TextInput) returns (google.protobuf.Empty) {}
+
+    rpc EnterTextIntoObject (ObjectTextInput) returns (google.protobuf.Empty) {}
+}
+
+// ----------------------------- ObjectService ------------------------------- //
+
+service ObjectService {
+    // Old, only there for old clients: the answer fails where the tree is deeper than about 100 levels, which is as deep as
+    // Protobuf reads nested messages. ListenTreeChanges sends any tree.
+    rpc GetTree (OptionalObjectId) returns (ObjectTree) {
+        option deprecated = true;
+    }
+    rpc Find (ObjectSearchQuery) returns (ObjectIds) {}
+
+    rpc GetObjectQuery (ObjectId) returns (ObjectSearchQuery) {}
+
+    rpc GetParent (ObjectId) returns (ObjectId) {}
+    rpc GetChildren (ObjectId) returns (ObjectIds) {}
+
+    // Answers when the method returns, or after about 300 ms when it is still running in a nested event loop (it opened
+    // a dialog); then `finished` is false. A server without "method-results" answers before the method runs, with nothing.
+    rpc CallMethod (MethodCall) returns (MethodResult) {}
+    rpc UpdateProperty (PropertyUpdate) returns (google.protobuf.Empty) {}
+
+    rpc GetMethods (ObjectId) returns (Methods) {}
+    rpc GetProperties (ObjectId) returns (Properties) {}
+    rpc GetProperty (PropertyRequest) returns (Property) {}
+
+    // The entries of an item view (list, table, tree), a combo box, a tab bar, a menu or a menu bar.
+    rpc GetItems (ItemsRequest) returns (ItemsPage) {}
+    // NOT_FOUND when there is none, FAILED_PRECONDITION when several have these texts.
+    rpc FindItem (ItemRequest) returns (Item) {}
+
+    // The innermost visible object at a point of the screen; an empty id when no window of the application is there.
+    rpc ObjectAt (Offset) returns (ObjectId) {}
+    rpc GetBounds (ObjectId) returns (Bounds) {}
+
+    rpc ListenTreeChanges (google.protobuf.Empty) returns (stream TreeChange) {}
+    rpc ListenPropertiesChanges (ObjectId) returns (stream PropertyChange) {}
+}
+
+// -------------------------------- Messages --------------------------------- //
+
+message ObjectId {
+    string id = 1;
+}
+
+message OptionalObjectId {
+    optional string id = 1;
+}
+
+message ObjectIds {
+    repeated ObjectId ids = 1;
+}
+
+message ObjectSearchQuery {
+    string query = 1;
+}
+
+message PreviewImage {
+    bytes image = 1;
+}
+
+message ServerInfo {
+    string version = 1;       // of the server library
+    string qt_version = 2;    // the one that runs
+    string application = 3;   // the application's name
+    int64 pid = 4;
+    bool debug = 5;           // a debug build of the library
+    repeated string capabilities = 6;
+}
+
+message AppMessage {
+    enum Level {
+        WARNING = 0;
+        CRITICAL = 1;
+        FATAL = 2;
+    }
+    Level level = 1;
+    string text = 2;
+    string category = 3;
+    int64 t_ms = 4;           // since 1970
+}
+
+message Rect {
+    int32 x = 1;
+    int32 y = 2;
+    int32 width = 3;
+    int32 height = 4;
+}
+
+// In logical pixels of the screen.
+message Bounds {
+    Rect rect = 1;
+    bool visible = 2;         // shown, whatever lies on top of it
+}
+
+message GrabRequest {
+    ObjectId object_id = 1;
+    optional Rect part = 2;   // in logical pixels of the object; without it the whole object
+}
+
+message Picture {
+    bytes image = 1;          // PNG; empty when there is nothing to see
+    double scale = 2;         // pixels of the picture for one logical pixel
+}
+
+message ObjectTree {
+    repeated ObjectNode roots = 1;
+}
+
+message ObjectNode {
+    ObjectId object_id = 1;
+    repeated ObjectNode children = 2;
+}
+
+message MethodCall {
+    ObjectId object_id = 1;
+    string method_name = 2;
+    repeated google.protobuf.Value arguments = 3;
+}
+
+message MethodResult {
+    google.protobuf.Value value = 1;
+    bool finished = 2;
+}
+
+message PropertyRequest {
+    ObjectId object_id = 1;
+    string property_name = 2;
+}
+
+// `parent` is the way to the parent item by rows and columns, as the recorder writes it; "" is the top.
+message ItemsRequest {
+    ObjectId object_id = 1;
+    string parent = 2;
+    int32 first_row = 3;
+    int32 rows = 4;           // 0: as many as the server gives at once (1000)
+    bool below = 5;           // also the items below these, parents first
+}
+
+// `path` is the way by texts: "Fruit/Apple", with "\/" for a slash inside a text. Directly before a slash two backslashes stand
+// for one, "C:\\/Users" is Users below "C:\"; everywhere else a backslash is an ordinary character.
+message ItemRequest {
+    ObjectId object_id = 1;
+    string path = 2;
+    google.protobuf.Value column = 3;  // a number or the header's text; not set: the first one
+}
+
+message ItemsPage {
+    // Of the parent, also those that are not in `items`. Where the model loads its rows bit by bit it is what is loaded, which
+    // is at least one row more than was asked for while there are more: so read on until there are no rows behind the last one.
+    int32 row_count = 1;
+    int32 column_count = 2;
+    repeated string columns = 3;       // the texts of the header
+    repeated Item items = 4;           // row by row
+    // There is more than `row_count` and `items` say: the model has not loaded all its rows yet, or what is below the rows was
+    // too much or too deep to give it all.
+    bool more = 5;
+}
+
+message Item {
+    enum Check {
+        NONE = 0;
+        UNCHECKED = 1;
+        PARTIALLY = 2;
+        CHECKED = 3;
+    }
+    int32 row = 1;
+    int32 column = 2;
+    string parent = 3;
+    string text = 4;
+    string path = 5;
+    google.protobuf.Value value = 6;   // the data behind the text, when it is a number, a date or a truth value
+    Check check = 7;
+    bool selected = 8;
+    bool current = 9;
+    bool enabled = 10;
+    bool expanded = 11;
+    int32 children = 12;               // rows below it, as far as the model has loaded them
+    optional Rect bounds = 13;         // inside the object, in logical pixels; not set when it is scrolled out of view
+}
+
+message PropertyUpdate {
+    ObjectId object_id = 1;
+    string property_name = 2;
+    google.protobuf.Value value = 3;
+}
+
+message Methods {
+    repeated Method methods = 1;
+}
+
+message Method {
+    string method_name = 1;
+    repeated Parameter parameters = 2;
+}
+
+message Parameter {
+    string parameter_name = 1;
+    google.protobuf.Value default_value = 2;
+}
+
+message Properties {
+    repeated Property properties = 1;
+}
+
+message Property {
+    string property_name = 1;
+    google.protobuf.Value value = 2;
+    bool read_only = 3;
+}
+
+message TreeChange {
+    oneof change_type {
+        ObjectAdded added = 1;
+        ObjectRemoved removed = 2;
+        ObjectReparented reparented = 3;
+        ObjectRenamed renamed = 4;
+    }
+}
+
+message ObjectAdded {
+    ObjectId object_id  = 1;
+    ObjectId parent_id  = 2;
+}
+
+message ObjectRemoved {
+    ObjectId object_id  = 1;
+}
+
+message ObjectReparented {
+    ObjectId object_id  = 1;
+    ObjectId parent_id  = 2;
+}
+
+message ObjectRenamed {
+    ObjectId object_id  = 1;
+    ObjectSearchQuery object_query = 2;
+}
+
+message PropertyChange {
+    oneof change_type {
+        PropertyAdded added = 1;
+        PropertyRemoved removed = 2;
+        PropertyUpdated updated = 3;
+    }
+}
+
+message PropertyAdded {
+    string property_name = 1;
+    google.protobuf.Value value = 2;
+    bool read_only = 3;
+}
+
+message PropertyRemoved {
+    string property_name = 1;
+}
+
+message PropertyUpdated {
+    string property_name  = 1;
+    google.protobuf.Value old_value = 2;
+    google.protobuf.Value new_value = 3;
+}
+
+enum MouseButton {
+    LEFT = 0;
+    RIGHT = 1;
+    MIDDLE = 2;
+}
+
+message Offset {
+    int32 x = 1;
+    int32 y = 2;
+}
+
+enum Anchor {
+    CENTER       = 0;
+    LEFT_UP      = 1;
+    RIGHT_UP     = 2;
+    LEFT_BOTTOM  = 3;
+    RIGHT_BOTTOM = 4;
+}
+
+message MouseEvent {
+    Offset offset = 1;
+    MouseButton button = 2;
+    optional bool double_click = 3;
+}
+
+message CursorMove {
+    Offset offset = 1;
+}
+
+message WheelScroll {
+    int32 delta_x = 1;
+    int32 delta_y = 2;
+}
+
+message ObjectClick {
+    ObjectId object_id = 1;
+    MouseButton button = 2;
+    optional bool double_click = 3;
+    oneof position {
+        Offset offset = 4;
+        Anchor anchor = 5;
+    }
+}
+
+message ObjectHover {
+    ObjectId object_id = 1;
+    oneof position {
+        Offset offset = 2;
+        Anchor anchor = 3;
+    }
+}
+
+message KeyEvent {
+    int32 key_code = 1; 
+    optional bool ctrl = 2;
+    optional bool alt = 3;
+    optional bool shift = 4;
+    optional bool meta = 5;
+}
+
+message TextInput {
+    string text = 1;
+}
+
+message ObjectTextInput {
+    ObjectId object_id = 1;
+    string text = 2;
+}
+
+message RecorderStartRequest {
+    bool record_raw = 1;
+    uint32 mouse_move_sample_ms = 2;
+}
+
+message RecorderAck {
+    // For Perform: true if the action succeeded or is still running (see Perform).
+    bool ok = 1;
+    string error = 2;
+}
+
+message RecordedObjectRef {
+    string query = 1;
+    map<string, string> context = 2;
+}
+
+message RecordedEvent {
+    uint64 seq = 1;
+    int64 t_ms = 2;
+    string action = 3;
+    RecordedObjectRef object = 4;
+    map<string, google.protobuf.Value> args = 5;
+    bool raw = 6;
+}
+
+message RecorderPerformRequest {
+    ObjectId object_id = 1;
+    string action = 2;
+    map<string, google.protobuf.Value> args = 3;
+}

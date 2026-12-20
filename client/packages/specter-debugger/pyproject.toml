@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "specter-debugger"
+description = "Runs and debugs one Specter script in a process of its own, and the tests of a suite one after the other"
+dynamic = ["version"]
+requires-python = ">=3.12"
+dependencies = ["specter"]
+
+[tool.uv.sources]
+specter = { workspace = true }
+
+[tool.hatch.version]
+path = "src/specter_debugger/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/specter_debugger"]

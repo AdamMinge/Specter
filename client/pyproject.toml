@@ -1,0 +1,69 @@
+[project]
+name = "specter-workspace"
+version = "0.0.0"
+description = "Workspace root of the Specter client packages (not published)"
+requires-python = ">=3.12"
+dependencies = ["specter", "specter-debugger", "specter-app"]
+
+[dependency-groups]
+dev = [
+    "specter-fake",
+    "grpcio-tools>=1.86.1",  # scripts/gen_proto.py
+    "pytest",
+    "pytest-asyncio",
+    "pytest-timeout",
+    "pytest-xdist",  # the tests wait for processes and streams more than they compute
+    "httpx",
+    "ruff>=0.17.7",
+    "mypy>=2.4.1",
+    "types-psutil",
+]
+exe = ["pyinstaller"]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+specter = { workspace = true }
+specter-debugger = { workspace = true }
+specter-fake = { workspace = true }
+specter-app = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["packages/*/tests"]
+pythonpath = ["packages/specter-app/tests", "packages/specter-debugger/tests"]  # app_helpers, helpers
+addopts = "--import-mode=importlib -n auto --maxprocesses 8"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+timeout = 60
+
+[tool.mypy]
+# Every package's sources as one program, checked as on Linux and as on Windows (scripts/check.py).
+files = ["packages/*/src"]
+exclude = ["web_dist", "_pb2(_grpc)?\\.py$"]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+# Packages without type information, and the generated protocol code.
+module = ["webview.*", "grpc", "grpc.*", "grpc_tools.*", "google.*", "pyinjector", "specter.proto.specter_pb2", "specter.proto.specter_pb2_grpc"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["web", "packages/specter-app/src/specter_app/web_dist", "*_pb2.py", "*_pb2_grpc.py"]
+
+[tool.ruff.lint]
+# Mistakes, not style: unused and undefined names, bugbear's traps, import order. Line length is a habit, not a rule.
+select = ["E", "F", "W", "B", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["specter", "specter_debugger", "specter_fake", "specter_app"]
