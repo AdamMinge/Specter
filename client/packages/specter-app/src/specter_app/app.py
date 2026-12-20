@@ -190,6 +190,22 @@ class CloseGuard:
         self.window.destroy()
 
 
+def release_page(window: Any) -> None:
+    """Free what the page of a closing Qt window holds on the graphics card. On the GUI thread, while the window is still there.
+
+    pywebview deletes the page only after its window, when Qt cannot reach the page's OpenGL context any more and complains on the
+    terminal. The second page it keeps for links that open a window it never deletes; Qt complains when that one is still there
+    at the end.
+    """
+    try:
+        page = window.native.webview.page()
+        page.setVisible(False)  # Qt does not discard a page that is shown
+        page.setLifecycleState(page.LifecycleState.Discarded)
+        page.nav_handler.deleteLater()
+    except Exception:  # these are insides of pywebview; the window closes without them too
+        log.warning("could not release the page", exc_info=True)
+
+
 def configure_qt_environment() -> None:
     """On GNOME hosts whose settings lack the `antialiasing` key, Qt's GNOME theme aborts the whole process when the
     first QApplication starts; the "generic" theme does not read it. What the user has set themselves is kept."""
@@ -303,14 +319,22 @@ def _serve(ctx: AppContext, stop: threading.Event, webview: Any, port: int, toke
                                                     height=WINDOW_SIZE[1], min_size=MIN_WINDOW_SIZE,
                                                     text_select=True)  # messages and paths are there to be copied
         guard = CloseGuard(window, ctx, shutdown)
-        window.events.closing += guard.on_closing
+        with_qt = sys.platform.startswith("linux")
+
+        def on_closing() -> bool:
+            closes = guard.on_closing()
+            if closes and with_qt:
+                release_page(window)
+            return closes
+
+        window.events.closing += on_closing
 
         def leave_on_a_signal() -> None:
             stop.wait()
             guard.leave()
 
         threading.Thread(target=leave_on_a_signal, name="specter-signals", daemon=True).start()
-        webview.start(gui="qt") if sys.platform.startswith("linux") else webview.start()
+        webview.start(gui="qt") if with_qt else webview.start()
     finally:
         with stop_on_signals():  # pywebview has put a handler of its own for Ctrl+C in place
             ctx.window = None
